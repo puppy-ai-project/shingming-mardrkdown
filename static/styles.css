@@ -6178,6 +6178,110 @@ html.dark .mdr-settings-header {
 }
 
 /* 模块卡片容器 */
+.mdr-language-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.mdr-language-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 180px;
+}
+
+.mdr-language-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--primary-subtle);
+  color: var(--primary-color, #0969da);
+  border: 1px solid rgba(9, 105, 218, 0.14);
+}
+
+:root[data-theme="dark"] .mdr-language-icon,
+html.dark .mdr-language-icon {
+  border-color: rgba(88, 166, 255, 0.22);
+}
+
+.mdr-language-copy {
+  min-width: 0;
+}
+
+.mdr-language-copy .mdr-row-title {
+  display: block;
+  margin-bottom: 0;
+}
+
+.mdr-language-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.045);
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  flex-shrink: 0;
+}
+
+:root[data-theme="dark"] .mdr-language-segmented,
+html.dark .mdr-language-segmented {
+  background: rgba(0, 0, 0, 0.28);
+  border-color: rgba(255, 255, 255, 0.07);
+}
+
+.mdr-language-option {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  padding: 6px 11px;
+  border-radius: 6.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.mdr-language-option:hover {
+  color: var(--text-title);
+}
+
+.mdr-language-option.active {
+  background: #ffffff;
+  color: var(--primary-color, #0969da);
+  font-weight: 600;
+  border-color: rgba(9, 105, 218, 0.16);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-theme="dark"] .mdr-language-option.active,
+html.dark .mdr-language-option.active {
+  background: #1b222c;
+  color: var(--primary-color, #58a6ff);
+  border-color: rgba(88, 166, 255, 0.28);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.mdr-language-option:focus-visible {
+  outline: 2px solid var(--primary-color, #0969da);
+  outline-offset: 1px;
+}
+
+.mdr-language-select-native[hidden] {
+  display: none !important;
+}
+
 .mdr-settings-card-item {
   border-radius: 10px;
   padding: 14px 16px;

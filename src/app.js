@@ -10,6 +10,7 @@ import Dropdown from 'bootstrap/js/dist/dropdown'
 import Tooltip from 'bootstrap/js/dist/tooltip'
 import {enableAdjacentStrongLabelCompatibility, enableBlankHeaderCardTableCompatibility, enableEscapedFileLinkCompatibility, enableExplicitAnchorCompatibility} from './markdown-compat.js'
 import {cleanExtensionURL, stripExtensionQueryParams, SESSION_QUERY_KEY, TAB_QUERY_KEY} from './url-params.js'
+import {applyLocale, detectDefaultLocale, observeIframeDocument, setLocale, SUPPORTED_LOCALES, t} from './i18n.js'
 
 const $ = selector => document.querySelector(selector)
 const EXTENSION_VERSION_CHECK_INTERVAL = 5 * 60 * 1000
@@ -266,10 +267,16 @@ const MAX_IMAGE_EXPORT_HEIGHT = 100000
 const MIN_IMAGE_EXPORT_PIXEL_RATIO = 1
 const DEFAULT_IMAGE_EXPORT_PIXEL_RATIO = 1.5
 const MAX_IMAGE_EXPORT_PIXEL_RATIO = 4
-const preferences = {theme: 'system', width: 72, codeWrap: false, showReadingProgressBadge: true, imageExportMaximumHeight: DEFAULT_IMAGE_EXPORT_HEIGHT, imageExportPixelRatio: DEFAULT_IMAGE_EXPORT_PIXEL_RATIO, imageExportRetries: 3, imageExportTimeoutSeconds: 30, autoScrollInterval: 20, autoScrollAmount: 1, hideDropRefreshNotice: false}
+const preferences = {theme: 'system', locale: detectDefaultLocale(), width: 72, codeWrap: false, showReadingProgressBadge: true, imageExportMaximumHeight: DEFAULT_IMAGE_EXPORT_HEIGHT, imageExportPixelRatio: DEFAULT_IMAGE_EXPORT_PIXEL_RATIO, imageExportRetries: 3, imageExportTimeoutSeconds: 30, autoScrollInterval: 20, autoScrollAmount: 1, hideDropRefreshNotice: false}
+applyLocale(preferences.locale)
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName !== 'local' || !changes.preferences) return
   preferences.hideDropRefreshNotice = changes.preferences.newValue?.hideDropRefreshNotice === true
+  const changedLocale = changes.preferences.newValue?.locale
+  if (SUPPORTED_LOCALES.includes(changedLocale) && changedLocale !== preferences.locale) {
+    preferences.locale = changedLocale
+    applyLocale(changedLocale)
+  }
   const toggle = document.getElementById('pref-show-drop-refresh-notice')
   if (toggle) toggle.checked = !preferences.hideDropRefreshNotice
 })
@@ -2282,7 +2289,7 @@ function createExportImageFailureDataURL(image) {
   const height = Math.max(120, Math.round(image.naturalHeight || Number(image.getAttribute('height')) || width * 0.56))
   const labelSize = Math.max(18, Math.min(32, Math.round(width / 18)))
   const secondarySize = Math.max(12, Math.round(labelSize * 0.58))
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#f3f4f6"/><rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="8" fill="none" stroke="#cbd5e1" stroke-width="2"/><path d="M${width / 2} ${height * 0.24}v${height * 0.25}m0 ${height * 0.1}v2" stroke="#64748b" stroke-width="5" stroke-linecap="round"/><text x="50%" y="${height * 0.76}" text-anchor="middle" fill="#334155" font-family="sans-serif" font-size="${labelSize}">图片下载失败</text><text x="50%" y="${height * 0.88}" text-anchor="middle" fill="#64748b" font-family="sans-serif" font-size="${secondarySize}">请检查网络或图片访问权限</text></svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#f3f4f6"/><rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="8" fill="none" stroke="#cbd5e1" stroke-width="2"/><path d="M${width / 2} ${height * 0.24}v${height * 0.25}m0 ${height * 0.1}v2" stroke="#64748b" stroke-width="5" stroke-linecap="round"/><text x="50%" y="${height * 0.76}" text-anchor="middle" fill="#334155" font-family="sans-serif" font-size="${labelSize}">${escapeHtml(t('图片下载失败'))}</text><text x="50%" y="${height * 0.88}" text-anchor="middle" fill="#64748b" font-family="sans-serif" font-size="${secondarySize}">${escapeHtml(t('请检查网络或图片访问权限'))}</text></svg>`
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
@@ -3456,7 +3463,7 @@ function createDocumentFrame(doc) {
   frame.className = 'mdr-document-frame is-inactive'
   frame.inert = true
   frame.setAttribute('aria-hidden', 'true')
-  frame.title = `${doc.title} - Markdown 渲染`
+  frame.title = t(`${doc.title} - Markdown 渲染`)
   frame.dataset.documentId = doc.id
   const extensionURL = path => chrome.runtime.getURL(path)
   frame.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="${extensionURL('katex.min.css')}"><link rel="stylesheet" href="${extensionURL('styles.css')}"><style>html{height:100%;overflow:auto!important}body{height:auto!important;min-height:100%;overflow:visible!important;display:block!important;background:var(--bg-body)}.mdr-content{padding:16px 48px 140px}</style></head><body><div id="mdr-content-root" class="mdr-content"></div>
@@ -3494,7 +3501,10 @@ function createDocumentFrame(doc) {
     </section>
     <script src="${extensionURL('viewer.min.js')}"></script></body></html>`
   ui.preview.append(frame)
-  const ready = new Promise(resolve => frame.addEventListener('load', () => resolve(frame.contentDocument), {once: true}))
+  const ready = new Promise(resolve => frame.addEventListener('load', () => {
+    observeIframeDocument(frame.contentDocument)
+    resolve(frame.contentDocument)
+  }, {once: true}))
   frame._mdrReady = ready
   documentFrames.set(doc.id, frame)
   return frame
@@ -7139,6 +7149,13 @@ function startFileURLPermissionMonitor() {
 }
 
 function syncSettingsUI() {
+  const languageSelect = document.getElementById('pref-language')
+  if (languageSelect) languageSelect.value = preferences.locale
+  document.querySelectorAll('.mdr-language-option').forEach(btn => {
+    const isSelected = btn.dataset.localeValue === preferences.locale
+    btn.classList.toggle('active', isSelected)
+    btn.setAttribute('aria-checked', String(isSelected))
+  })
   const extensionVersion = readRuntimeExtensionVersion()
   const settingsButton = document.querySelector('#settings')
   if (settingsButton) {
@@ -7391,6 +7408,24 @@ function initSettingsModal() {
     void selectTheme(event.target.value)
   })
 
+  const selectLocale = async rawLocale => {
+    const locale = SUPPORTED_LOCALES.includes(rawLocale) ? rawLocale : detectDefaultLocale()
+    if (preferences.locale === locale) return
+    preferences.locale = locale
+    setLocale(locale)
+    syncSettingsUI()
+    try { await chrome?.storage?.local?.set({preferences}) } catch {}
+  }
+
+  $('#pref-language')?.addEventListener('change', event => {
+    void selectLocale(event.target.value)
+  })
+  document.querySelectorAll('.mdr-language-option').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.localeValue) void selectLocale(btn.dataset.localeValue)
+    })
+  })
+
   // 正文宽度滑块、重置与胶囊档位
   $('#pref-width').addEventListener('input', event => {
     void updateContentWidth(event.target.value)
@@ -7502,11 +7537,11 @@ function initSettingsModal() {
   if (clearDataBtn) {
     clearDataBtn.addEventListener('click', async () => {
       const confirmed = window.confirm(
-        '确定要清除所有本地数据与缓存吗？\n\n' +
-        '• 此操作将重置所有偏好设置为出厂默认\n' +
-        '• 清空所有已打开的文档标签与工作区记录\n' +
-        '• 清除本地目录记忆与展开历史\n\n' +
-        '注意：您的本地实际 Markdown 文件不会受到任何改动。'
+        `${t('确定要清除所有本地数据与缓存吗？')}\n\n` +
+        `${t('• 此操作将重置所有偏好设置为出厂默认')}\n` +
+        `${t('• 清空所有已打开的文档标签与工作区记录')}\n` +
+        `${t('• 清除本地目录记忆与展开历史')}\n\n` +
+        t('注意：您的本地实际 Markdown 文件不会受到任何改动。')
       )
       if (!confirmed) return
 
@@ -7760,6 +7795,8 @@ async function restoreWorkspace() {
     storedPreferences = (await chrome?.storage?.local?.get('preferences'))?.preferences
   } catch {}
   if (storedPreferences) Object.assign(preferences, storedPreferences)
+  if (!SUPPORTED_LOCALES.includes(preferences.locale)) preferences.locale = detectDefaultLocale()
+  applyLocale(preferences.locale)
   preferences.imageExportMaximumHeight = Math.max(MIN_IMAGE_EXPORT_HEIGHT, Math.min(MAX_IMAGE_EXPORT_HEIGHT, Number(preferences.imageExportMaximumHeight) || DEFAULT_IMAGE_EXPORT_HEIGHT))
   preferences.imageExportPixelRatio = Math.round(Math.max(MIN_IMAGE_EXPORT_PIXEL_RATIO, Math.min(MAX_IMAGE_EXPORT_PIXEL_RATIO, Number(preferences.imageExportPixelRatio) || DEFAULT_IMAGE_EXPORT_PIXEL_RATIO)) * 10) / 10
   preferences.imageExportRetries = Math.round(Math.max(0, Math.min(10, Number(preferences.imageExportRetries ?? 3))))
